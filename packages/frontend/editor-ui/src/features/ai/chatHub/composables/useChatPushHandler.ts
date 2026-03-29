@@ -48,12 +48,12 @@ export function useChatPushHandler() {
 	 * Handle a chat execution end event (whole streaming session ends)
 	 */
 	function handleExecutionEnd(event: ChatHubExecutionEnd): void {
-		const { sessionId, status } = event.data;
+		const { sessionId, status, tokenUsage } = event.data;
 
 		// Clean up all active streams for this session
 		activeStreams.value.delete(sessionId);
 
-		chatStore.handleWebSocketExecutionEnd({ sessionId, status });
+		chatStore.handleWebSocketExecutionEnd({ sessionId, status, tokenUsage });
 	}
 
 	/**

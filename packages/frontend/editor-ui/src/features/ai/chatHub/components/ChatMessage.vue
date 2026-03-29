@@ -32,6 +32,7 @@ import { useDeviceSupport } from '@n8n/composables/useDeviceSupport';
 import { useI18n } from '@n8n/i18n';
 import ChatMarkdownChunk from '@/features/ai/chatHub/components/ChatMarkdownChunk.vue';
 import CopyButton from '@/features/ai/chatHub/components/CopyButton.vue';
+import InsertWorkflowButton from '@/features/ai/chatHub/components/InsertWorkflowButton.vue';
 
 interface MergedAttachment {
 	isNew: boolean;
@@ -402,6 +403,12 @@ onBeforeMount(() => {
 			</div>
 			<template v-else>
 				<div :class="[$style.chatMessage, { [$style.errorMessage]: message.status === 'error' }]">
+					<div v-if="message.status === 'error'" :class="$style.errorHeader">
+						<N8nIcon icon="exclamation-triangle" :class="$style.errorIcon" />
+						<span :class="$style.errorTitle">{{
+							i18n.baseText('chatHub.message.error.title')
+						}}</span>
+					</div>
 					<div v-if="attachments.length > 0" :class="$style.attachments">
 						<ChatFile
 							v-for="(attachment, index) in attachments"
@@ -424,6 +431,7 @@ onBeforeMount(() => {
 							@open-artifact="emit('openArtifact', $event)"
 						/>
 						<Teleport v-if="activeCodeBlockTeleport" :to="activeCodeBlockTeleport.target">
+							<InsertWorkflowButton :content="activeCodeBlockTeleport.content" />
 							<CopyButton :content="activeCodeBlockTeleport.content" />
 						</Teleport>
 					</div>
@@ -441,6 +449,19 @@ onBeforeMount(() => {
 					@read-aloud="handleReadAloud"
 					@switch-alternative="handleSwitchAlternative"
 				/>
+				<div
+					v-if="message.type === 'ai' && message.tokenUsage && message.status !== 'running'"
+					:class="$style.tokenUsage"
+				>
+					<span :class="$style.tokenLabel">Input:</span>
+					{{ message.tokenUsage.promptTokens.toLocaleString() }}
+					<span :class="$style.tokenSep">&middot;</span>
+					<span :class="$style.tokenLabel">Output:</span>
+					{{ message.tokenUsage.completionTokens.toLocaleString() }}
+					<span :class="$style.tokenSep">&middot;</span>
+					<span :class="$style.tokenLabel">Total:</span>
+					{{ message.tokenUsage.totalTokens.toLocaleString() }} tokens
+				</div>
 			</template>
 		</div>
 	</div>
@@ -537,7 +558,7 @@ onBeforeMount(() => {
 }
 
 .errorMessage {
-	padding: var(--spacing--xs) var(--spacing--sm);
+	padding: var(--spacing--sm) var(--spacing--sm);
 	border-radius: var(--radius--lg);
 	background-color: var(--color--danger--tint-4);
 	border: var(--border-width) var(--border-style) var(--color--danger--tint-3);
@@ -547,6 +568,24 @@ onBeforeMount(() => {
 	a {
 		color: var(--color--danger);
 	}
+}
+
+.errorHeader {
+	display: flex;
+	align-items: center;
+	gap: var(--spacing--2xs);
+	margin-bottom: var(--spacing--2xs);
+}
+
+.errorIcon {
+	font-size: var(--font-size--sm);
+	color: var(--color--danger);
+}
+
+.errorTitle {
+	font-weight: var(--font-weight--bold);
+	font-size: var(--font-size--sm);
+	color: var(--color--danger);
 }
 
 .actions {
@@ -609,5 +648,26 @@ onBeforeMount(() => {
 
 .typingIndicator {
 	margin-top: var(--spacing--xs);
+}
+
+.tokenUsage {
+	margin-top: var(--spacing--3xs);
+	font-size: var(--font-size--2xs);
+	color: var(--color--text--tint-2);
+	display: inline-flex;
+	align-items: center;
+	gap: var(--spacing--4xs);
+	background: var(--color--background--tint-1);
+	padding: var(--spacing--4xs) var(--spacing--2xs);
+	border-radius: var(--radius--sm);
+}
+
+.tokenLabel {
+	font-weight: var(--font-weight--bold);
+	color: var(--color--text--tint-1);
+}
+
+.tokenSep {
+	color: var(--color--text--tint-3);
 }
 </style>

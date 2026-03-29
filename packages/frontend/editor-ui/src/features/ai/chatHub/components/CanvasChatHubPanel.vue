@@ -168,6 +168,10 @@ async function handleSelectSession(selectedSessionId: ChatSessionId) {
 	try {
 		await loadSession(selectedSessionId);
 	} catch {
+		toast.showError(
+			new Error(i18n.baseText('chatHub.error.fetchConversationFailed')),
+			i18n.baseText('chatHub.error.fetchConversationFailed'),
+		);
 		sessionId.value = uuidv4();
 	}
 }

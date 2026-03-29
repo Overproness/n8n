@@ -7,6 +7,7 @@ import {
 } from '@n8n/decorators';
 import { Service } from '@n8n/di';
 import { v4 as uuidv4 } from 'uuid';
+import { NodeConnectionTypes, type IRun } from 'n8n-workflow';
 
 import { ChatExecutionManager } from '@/chat/chat-execution-manager';
 
@@ -148,8 +149,42 @@ export class ChatHubExecutionWatcherService {
 		// state on a Chat response node. On this final hook call the runData.status is 'success' even though
 		// the execution isn't finished. On single-main mode this does not happen.
 		if (runData.finished) {
-			await this.pushFinalResults(context, message);
+			const tokenUsage = this.extractTokenUsage(runData);
+			await this.pushFinalResults(context, message, tokenUsage);
 			await this.executionStore.remove(executionId);
+		}
+	}
+
+	private extractTokenUsage(
+		runData: IRun,
+	): { completionTokens: number; promptTokens: number; totalTokens: number } | undefined {
+		try {
+			if (!runData.data?.resultData?.runData) return undefined;
+
+			let completionTokens = 0;
+			let promptTokens = 0;
+			let totalTokens = 0;
+
+			for (const nodeData of Object.values(runData.data.resultData.runData)) {
+				for (const run of nodeData) {
+					const modelOutput = run.data?.[NodeConnectionTypes.AiLanguageModel]?.[0]?.[0];
+					if (!modelOutput) continue;
+
+					const usage = (modelOutput.json?.tokenUsage ?? modelOutput.json?.tokenUsageEstimate) as
+						| { completionTokens?: number; promptTokens?: number; totalTokens?: number }
+						| undefined;
+
+					if (usage && typeof usage.totalTokens === 'number') {
+						completionTokens += usage.completionTokens ?? 0;
+						promptTokens += usage.promptTokens ?? 0;
+						totalTokens += usage.totalTokens ?? 0;
+					}
+				}
+			}
+
+			return totalTokens > 0 ? { completionTokens, promptTokens, totalTokens } : undefined;
+		} catch {
+			return undefined;
 		}
 	}
 
@@ -256,6 +291,7 @@ export class ChatHubExecutionWatcherService {
 	private async pushFinalResults(
 		context: ChatHubExecutionContext,
 		message: string | undefined,
+		tokenUsage?: { completionTokens: number; promptTokens: number; totalTokens: number },
 	): Promise<void> {
 		// Send final content via WebSocket
 		if (message) {
@@ -264,7 +300,12 @@ export class ChatHubExecutionWatcherService {
 
 		// End stream and execution
 		await this.chatStreamService.endStream(context.sessionId, context.messageId, 'success');
-		await this.chatStreamService.endExecution(context.userId, context.sessionId, 'success');
+		await this.chatStreamService.endExecution(
+			context.userId,
+			context.sessionId,
+			'success',
+			tokenUsage,
+		);
 
 		// Update message in DB
 		await this.messageRepository.updateChatMessage(context.messageId, {

@@ -122,7 +122,13 @@ export class ChatHubExecutionService {
 			this.logger.error(`Error in chat execution: ${error}`);
 
 			const errorMessageId = uuidv4();
-			const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+			const rawMessage = error instanceof Error ? error.message : 'Unknown error';
+			// Strip internal prefixes and stack-like noise for a cleaner user-facing message
+			const errorMessage =
+				rawMessage
+					.replace(/^(Error|NodeOperationError|NodeApiError):\s*/i, '')
+					.replace(/\n\s+at\s.+/g, '')
+					.trim() || 'An unexpected error occurred. Please try again.';
 
 			await this.messageRepository.createAIMessage({
 				id: errorMessageId,
@@ -265,8 +271,9 @@ export class ChatHubExecutionService {
 					contentToSave = errorText;
 				} else if (!contentToSave) {
 					contentToSave = executionId
-						? ((await this.waitForErrorDetails(executionId, workflowId)) ?? 'Unknown error')
-						: 'Request was not processed';
+						? ((await this.waitForErrorDetails(executionId, workflowId)) ??
+							'An unexpected error occurred. Please try again.')
+						: 'The request could not be processed. Please try again.';
 				}
 
 				await this.messageRepository.manager.transaction(async (trx) => {
@@ -351,8 +358,14 @@ export class ChatHubExecutionService {
 		} finally {
 			// Wait for pending operations even on error to ensure proper cleanup
 			await waitForPendingOperations();
+
+			// Extract token usage from the completed execution
+			const tokenUsage = executionId
+				? await this.extractTokenUsageFromExecution(executionId)
+				: undefined;
+
 			// End the execution (cleanup session state)
-			await this.chatStreamService.endExecution(user.id, sessionId, executionStatus);
+			await this.chatStreamService.endExecution(user.id, sessionId, executionStatus, tokenUsage);
 		}
 	}
 
@@ -489,6 +502,48 @@ export class ChatHubExecutionService {
 			return await this.waitForExecutionPoller(executionId);
 		} else {
 			return await this.waitForExecutionPromise(executionId);
+		}
+	}
+
+	/**
+	 * Extract token usage from a completed execution's run data.
+	 * Looks for tokenUsage or tokenUsageEstimate in AI language model node outputs.
+	 */
+	private async extractTokenUsageFromExecution(
+		executionId: string,
+	): Promise<{ completionTokens: number; promptTokens: number; totalTokens: number } | undefined> {
+		try {
+			const execution = await this.executionRepository.findSingleExecution(executionId, {
+				includeData: true,
+				unflattenData: true,
+			});
+
+			if (!execution?.data?.resultData?.runData) return undefined;
+
+			let completionTokens = 0;
+			let promptTokens = 0;
+			let totalTokens = 0;
+
+			for (const nodeData of Object.values(execution.data.resultData.runData)) {
+				for (const run of nodeData) {
+					const modelOutput = run.data?.[NodeConnectionTypes.AiLanguageModel]?.[0]?.[0];
+					if (!modelOutput) continue;
+
+					const usage = (modelOutput.json?.tokenUsage ?? modelOutput.json?.tokenUsageEstimate) as
+						| { completionTokens?: number; promptTokens?: number; totalTokens?: number }
+						| undefined;
+
+					if (usage && typeof usage.totalTokens === 'number') {
+						completionTokens += usage.completionTokens ?? 0;
+						promptTokens += usage.promptTokens ?? 0;
+						totalTokens += usage.totalTokens ?? 0;
+					}
+				}
+			}
+
+			return totalTokens > 0 ? { completionTokens, promptTokens, totalTokens } : undefined;
+		} catch {
+			return undefined;
 		}
 	}
 
@@ -679,7 +734,8 @@ export class ChatHubExecutionService {
 		}
 
 		if (executionEntity.status !== 'success') {
-			const cause = this.extractErrorMessage(executionEntity.data) ?? 'Unknown error';
+			const cause =
+				this.extractErrorMessage(executionEntity.data) ?? 'An unexpected error occurred';
 			throw new InternalServerError(`${errorMessage}: ${cause}`);
 		}
 	}
