@@ -500,11 +500,16 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 			[413]: i18n.baseText('chatHub.error.payloadTooLarge'),
 			[400]: message ?? i18n.baseText('chatHub.error.badRequest'),
 			[403]: i18n.baseText('chatHub.error.forbidden'),
+			[429]: i18n.baseText('chatHub.error.rateLimited'),
+			[408]: i18n.baseText('chatHub.error.timeout'),
 			[500]: message
 				? i18n.baseText('chatHub.error.serverErrorWithReason', {
 						interpolate: { error: message },
 					})
 				: i18n.baseText('chatHub.error.serverError'),
+			[502]: i18n.baseText('chatHub.error.serverError'),
+			[503]: i18n.baseText('chatHub.error.serverError'),
+			[504]: i18n.baseText('chatHub.error.timeout'),
 		};
 
 		return (
@@ -522,7 +527,9 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 				? new Error(getErrorMessageByStatusCode(error.httpStatusCode, error.message))
 				: error instanceof Error && error.message.includes('Failed to fetch')
 					? new Error(i18n.baseText('chatHub.error.noConnection'))
-					: error;
+					: error instanceof Error && error.message.includes('timeout')
+						? new Error(i18n.baseText('chatHub.error.timeout'))
+						: error;
 
 		toast.showError(cause, i18n.baseText('chatHub.error.sendMessageFailed'));
 
@@ -1214,11 +1221,19 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 		// Ensure the message exists
 		const message = ensureMessage(sessionId, messageId);
 
+		// Clean up error text — strip internal prefixes and raw stack traces
+		const cleanError = error
+			.replace(/^Error:\s*/i, '')
+			.replace(/\n\s+at\s.+/g, '')
+			.trim();
+
 		// Update the message with error content and status
 		if (message.content) {
-			message.content = appendChunkToParsedMessageItems(message.content, '\n\n' + error);
+			message.content = appendChunkToParsedMessageItems(message.content, '\n\n' + cleanError);
 		} else {
-			message.content = [{ type: 'text', content: error }];
+			message.content = [
+				{ type: 'text', content: cleanError || i18n.baseText('chatHub.message.error.unknown') },
+			];
 		}
 		message.status = 'error';
 
@@ -1271,9 +1286,9 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 	 * Handle execution end (whole streaming session ends)
 	 */
 	function handleWebSocketExecutionEnd(
-		data: Pick<ChatHubExecutionEnd['data'], 'sessionId' | 'status'>,
+		data: Pick<ChatHubExecutionEnd['data'], 'sessionId' | 'status' | 'tokenUsage'>,
 	) {
-		const { sessionId, status } = data;
+		const { sessionId, status, tokenUsage } = data;
 
 		// Clear streaming state if this is the current session
 		if (streaming.value?.sessionId === sessionId) {
@@ -1287,6 +1302,10 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 				if (message && message.status === 'running') {
 					updateMessage(sessionId, streaming.value.messageId, status);
 				}
+				// Attach token usage to the AI message
+				if (tokenUsage && message) {
+					message.tokenUsage = tokenUsage;
+				}
 			}
 
 			// For manual mode (canvas execution), do NOT clear activeExecutionId here.
@@ -1298,9 +1317,23 @@ export const useChatStore = defineStore(STORES.CHAT_HUB, () => {
 
 			streaming.value = undefined;
 
-			// Show error toast if the execution failed
+			// Show error toast if the execution failed — only when the message itself
+			// doesn't already contain the error (stream errors surface inline).
 			if (status === 'error') {
-				toast.showError(new Error('Execution failed'), i18n.baseText('chatHub.error.unknown'));
+				const conversation = getConversation(sessionId);
+				const msg =
+					streaming.value === undefined && data.sessionId
+						? Object.values(conversation?.messages ?? {}).find(
+								(m) => m.status === 'error' && m.type === 'ai',
+							)
+						: undefined;
+				const hasInlineError = msg?.content && msg.content.length > 0;
+				if (!hasInlineError) {
+					toast.showError(
+						new Error(i18n.baseText('chatHub.error.executionFailed')),
+						i18n.baseText('chatHub.error.sendMessageFailed'),
+					);
+				}
 			}
 
 			// Fetch updated conversation title

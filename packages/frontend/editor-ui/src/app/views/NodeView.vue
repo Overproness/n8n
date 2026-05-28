@@ -128,6 +128,8 @@ import { useFocusPanelStore } from '@/app/stores/focusPanel.store';
 import { useEmptyStateBuilderPromptStore } from '@/experiments/emptyStateBuilderPrompt/stores/emptyStateBuilderPrompt.store';
 import { useChatPanelStore } from '@/features/ai/assistant/chatPanel.store';
 import { useChatHubPanelStore } from '@/features/ai/chatHub/chatHubPanel.store';
+import { useAiCopilotStore } from '@/features/ai/copilot/copilot.store';
+import CopilotPanel from '@/features/ai/copilot/components/CopilotPanel.vue';
 import { useKeybindings } from '@/app/composables/useKeybindings';
 import { type ContextMenuAction } from '@/features/shared/contextMenu/composables/useContextMenuItems';
 import { useExperimentalNdvStore } from '@/features/workflows/canvas/experimental/experimentalNdv.store';
@@ -203,6 +205,9 @@ const emptyStateBuilderPromptStore = useEmptyStateBuilderPromptStore();
 const chatPanelStore = useChatPanelStore();
 const chatHubPanelStore = useChatHubPanelStore();
 const workflowHelpers = useWorkflowHelpers();
+const aiCopilotStore = useAiCopilotStore();
+
+const workflowState = injectWorkflowState();
 
 // Initialize activity detection for collaboration
 useActivityDetection();
@@ -2017,6 +2022,7 @@ onBeforeUnmount(() => {
 				/>
 			</Suspense>
 		</WorkflowCanvas>
+		<CopilotPanel v-if="aiCopilotStore.isOpen" />
 		<FocusSidebar
 			v-if="
 				!isLoading && (experimentalNdvStore.isNdvInFocusPanelEnabled ? !isCanvasReadOnly : true)

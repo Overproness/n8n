@@ -27,6 +27,7 @@ import { useChatPanelStore } from '@/features/ai/assistant/chatPanel.store';
 
 import { N8nAssistantIcon, N8nButton, N8nIconButton, N8nTooltip } from '@n8n/design-system';
 import { useSetupPanelStore } from '@/features/setupPanel/setupPanel.store';
+import { useAiCopilotStore } from '@/features/ai/copilot/copilot.store';
 
 type Props = {
 	nodeViewScale: number;
@@ -57,6 +58,7 @@ const telemetry = useTelemetry();
 const assistantStore = useAssistantStore();
 const builderStore = useBuilderStore();
 const chatPanelStore = useChatPanelStore();
+const aiCopilotStore = useAiCopilotStore();
 
 const { getAddedNodesAndConnections } = useActions();
 const { shouldShowCoachmark, onDismissCoachmark } = useNodeCreatorShortcutCoachmark();
@@ -223,6 +225,18 @@ function openCommandBar(event: MouseEvent) {
 					</div>
 				</template>
 			</N8nButton>
+		</N8nTooltip>
+		<N8nTooltip placement="left">
+			<template #content>AI Copilot</template>
+			<N8nIconButton
+				variant="subtle"
+				size="large"
+				icon="robot"
+				aria-label="AI Copilot"
+				:active="aiCopilotStore.isOpen"
+				data-test-id="ai-copilot-button"
+				@click="aiCopilotStore.toggle()"
+			/>
 		</N8nTooltip>
 	</div>
 	<Suspense>

@@ -127,6 +127,15 @@ export type ChatHubExecutionBegin = {
 };
 
 /**
+ * Token usage data from the LLM execution
+ */
+export interface ChatHubTokenUsage {
+	completionTokens: number;
+	promptTokens: number;
+	totalTokens: number;
+}
+
+/**
  * Sent when a chat execution ends (all messages have been sent)
  */
 export type ChatHubExecutionEnd = {
@@ -138,6 +147,8 @@ export type ChatHubExecutionEnd = {
 		status: ChatHubMessageStatus;
 		/** Timestamp when execution ended */
 		timestamp: number;
+		/** Token usage from the LLM call, if available */
+		tokenUsage?: ChatHubTokenUsage;
 	};
 };
 

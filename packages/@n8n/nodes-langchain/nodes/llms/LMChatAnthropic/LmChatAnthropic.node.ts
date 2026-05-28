@@ -78,7 +78,7 @@ const modelField: INodeProperties = {
 };
 
 const MIN_THINKING_BUDGET = 1024;
-const DEFAULT_MAX_TOKENS = 4096;
+const DEFAULT_MAX_TOKENS = 128000;
 export class LmChatAnthropic implements INodeType {
 	methods = {
 		listSearch: {

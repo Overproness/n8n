@@ -773,6 +773,7 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 					parameters: {
 						model: { __rl: true, mode: 'id', value: model },
 						options: {
+							maxTokens: 128000,
 							textFormat: {
 								textOptions: {
 									type: 'text',
@@ -794,7 +795,9 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 							value: model,
 							cachedResultName: model,
 						},
-						options: {},
+						options: {
+							maxTokensToSample: 128000,
+						},
 					},
 				};
 			case 'google':
@@ -802,7 +805,9 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 					...common,
 					parameters: {
 						model: { __rl: true, mode: 'id', value: model },
-						options: {},
+						options: {
+							maxOutputTokens: 128000,
+						},
 					},
 				};
 			case 'azureOpenAi':
@@ -828,7 +833,9 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 					...common,
 					parameters: {
 						model,
-						options: {},
+						options: {
+							maxTokensToSample: 128000,
+						},
 					},
 				};
 			}
@@ -855,7 +862,9 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 					...common,
 					parameters: {
 						model,
-						options: {},
+						options: {
+							maxTokensToSample: 128000,
+						},
 					},
 				};
 			}
@@ -873,7 +882,9 @@ ${this.getSystemMessageMetadata(timeZone) + artifactContext}`;
 					...common,
 					parameters: {
 						model,
-						options: {},
+						options: {
+							maxTokens: 128000,
+						},
 					},
 				};
 			}

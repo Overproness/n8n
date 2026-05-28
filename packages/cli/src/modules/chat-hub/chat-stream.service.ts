@@ -101,6 +101,7 @@ export class ChatStreamService {
 		userId: string,
 		sessionId: ChatSessionId,
 		status: 'success' | 'error' | 'cancelled',
+		tokenUsage?: { completionTokens: number; promptTokens: number; totalTokens: number },
 	): Promise<void> {
 		const message: ChatHubExecutionEnd = {
 			type: 'chatHubExecutionEnd',
@@ -108,6 +109,7 @@ export class ChatStreamService {
 				sessionId,
 				status,
 				timestamp: Date.now(),
+				...(tokenUsage ? { tokenUsage } : {}),
 			},
 		};
 
@@ -418,7 +420,7 @@ export class ChatStreamService {
 						messageId,
 						sequenceNumber,
 						timestamp,
-						error: payload.payload.error ?? 'Unknown error',
+						error: payload.payload.error ?? 'An unexpected error occurred. Please try again.',
 					},
 				};
 				break;

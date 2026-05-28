@@ -19,5 +19,5 @@ export class ChatHubConfig {
 
 	/** Maximum number of response chunks to buffer per stream for reconnection in Chat Hub. */
 	@Env('N8N_CHAT_HUB_MAX_BUFFERED_CHUNKS')
-	maxBufferedChunks: number = 1000;
+	maxBufferedChunks: number = 5000;
 }

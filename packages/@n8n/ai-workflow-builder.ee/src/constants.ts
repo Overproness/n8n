@@ -8,7 +8,7 @@ export const MAX_AI_BUILDER_PROMPT_LENGTH = 5000; // characters
  * Token limits for the LLM context window.
  */
 export const MAX_TOTAL_TOKENS = 200_000;
-export const MAX_OUTPUT_TOKENS = 16_000;
+export const MAX_OUTPUT_TOKENS = 128_000;
 export const MAX_INPUT_TOKENS = MAX_TOTAL_TOKENS - MAX_OUTPUT_TOKENS - 5_000;
 
 /**
@@ -54,7 +54,7 @@ export const MAX_EXECUTION_DATA_CHARS = 10000;
  * Max characters for AI response in conversation context.
  * Used when including previous AI responses to provide context.
  */
-export const MAX_AI_RESPONSE_CHARS = 500;
+export const MAX_AI_RESPONSE_CHARS = 5000;
 
 /**
  * Maximum iterations for subgraph tool loops.

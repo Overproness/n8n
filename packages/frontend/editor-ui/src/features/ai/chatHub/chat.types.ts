@@ -54,6 +54,7 @@ export type MessagingState =
 export interface ChatMessage extends ChatHubMessageDto {
 	responses: ChatMessageId[];
 	alternatives: ChatMessageId[];
+	tokenUsage?: { completionTokens: number; promptTokens: number; totalTokens: number };
 }
 
 export interface ChatConversation extends ChatHubConversationDto {
